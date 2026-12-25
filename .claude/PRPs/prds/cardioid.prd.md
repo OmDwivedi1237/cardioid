@@ -156,7 +156,7 @@ The minimum to test the hypothesis is **phases 1–5 plus a bare-bones UI slice*
 | FR-04 | Render the processed stream to the virtual mic endpoint | 3, 4 |
 | FR-05 | DSP modules: trim, HPF, gate/expander, parametric EQ (≤8 bands), compressor, output gain, limiter | 2 |
 | FR-06 | Noise suppression module (RNNoise) with wet/dry strength | 7 |
-| FR-07 | Real-time-safe parameter changes (no clicks: smoothed gains, coefficient interpolation) | 2 |
+| FR-07 | Real-time-safe parameter changes (no clicks: smoothed gains, crossfaded filters) | 2 |
 | FR-08 | Per-module + global bypass, click-free | 2 |
 | FR-09 | Meters: input peak/RMS, output peak/RMS, gate state, compressor/limiter GR | 2, 5 |
 | FR-10 | Settings persisted per device; auto-applied on (re)connect | 5 |
@@ -296,7 +296,7 @@ notes = "Set the gain knob so loud speech peaks near -12 dBFS, then use Trim."
 
 **Phase 2: DSP Core** (`cardioid-dsp`)
 - **Goal**: Correct, click-free, real-time-safe processing that can be verified offline.
-- **Scope**: `Processor` trait (`prepare(sample_rate, max_block)`, `process(&mut [f32])`, `reset()`); biquad (RBJ cookbook, TDF-II) + coefficient interpolation; modules: Trim, HPF (12/24 dB/oct), Gate/expander (threshold, range, attack, hold, release, hysteresis), Parametric EQ (≤8 bands: bell, shelves, HP/LP, Q), Compressor (feed-forward, soft knee, RMS/peak detector, auto-makeup), Output gain, Limiter (look-ahead ≤1 ms, ceiling −1 dBFS, true-peak *optional*); `Chain` with fixed order + per-module/global bypass (crossfaded); lock-free parameter handoff (SPSC queue or atomics) + smoothing; meters (peak/RMS/GR) published via atomics; EQ curve evaluator (magnitude response at N points) for the UI; `criterion` benchmarks.
+- **Scope**: `Processor` trait (`process(&mut [f32])`, `reset()`; constructors take the sample rate, and any block size works); biquad (RBJ cookbook, TDF-II) + crossfades between settings; modules: Trim, HPF (12/24 dB/oct), Gate/expander (threshold, range, attack, hold, release, hysteresis), Parametric EQ (≤8 bands: bell, shelves, HP/LP, Q), Compressor (feed-forward, soft knee, RMS/peak detector, auto-makeup), Output gain, Limiter (look-ahead ≤1 ms, ceiling −1 dBFS, true-peak *optional*); `Chain` with fixed order + per-module/global bypass (crossfaded); lock-free parameter handoff (SPSC queue or atomics) + smoothing; meters (peak/RMS/GR) published via atomics; EQ curve evaluator (magnitude response at N points) for the UI; `criterion` benchmarks.
 - **Tests**: frequency-response tests per filter type (±0.5 dB of the analytic value), compressor static curve, gate open/close timing, limiter never exceeds ceiling on a stress signal, zipper-noise test on parameter sweeps, denormal handling, NaN/Inf guard; allocation-free test of `process()`.
 - **Out of scope**: Noise suppression (Phase 7), any OS I/O.
 - **Success signal**: `cardioid-cli process` applies a full preset to a WAV and the output passes all response tests; the chain processes a 10 ms block in ≪ 1% of real-time on CI hardware.

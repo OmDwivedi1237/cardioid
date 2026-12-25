@@ -3,6 +3,7 @@
 // Task 8 removes this, when the chain uses everything
 #![allow(dead_code)]
 
+mod biquad;
 mod gain;
 mod math;
 mod params;
