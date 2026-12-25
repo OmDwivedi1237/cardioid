@@ -16,7 +16,9 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-CI also runs `cargo deny check` for licenses and security advisories. If it rejects a new dependency's license, check the terms before adding the license to `deny.toml`.
+CI also requires tests to cover 80% of the lines in `cardioid-dsp` and `cardioid-core`, and runs `cargo deny check` for licenses and security advisories. If it rejects a new dependency's license, check the terms before adding the license to `deny.toml`.
+
+After changing DSP code, check its speed with `cargo bench -p cardioid-dsp --bench chain`. One block may take 10 ms, and should stay far below 100 µs.
 
 To move to a newer Rust, change `channel` in `rust-toolchain.toml` and `rust-version` in `Cargo.toml` together, and fix any new clippy findings in the same commit.
 
@@ -36,15 +38,16 @@ The audio thread has a few milliseconds per block, and missing one is audible. C
 - lock, wait or block. That rules out `Mutex`, `RwLock`, channels that can block, and sleeping.
 - make system calls other than the audio API's own, which includes files, the console and logging.
 - panic. Check sizes during setup rather than indexing blindly in `process()`.
-- do work that depends on anything but the block size.
+- do work without a fixed limit. The most that a block can take may depend only on its size.
 
 Parameters reach the audio thread through lock-free queues or atomics, and meters leave it through atomics.
 
 ## Test fixtures
 
-`tests/fixtures/` holds short WAV files that every crate can use. Add only your own recordings or CC0 audio, keep each under 1.5 MB, and list it here:
+`tests/fixtures/` holds files that every crate can use. For audio, add only your own recordings or CC0 clips, keep each under 1.5 MB, and list it here:
 
 | File | Content | Source |
 |------|---------|--------|
 | `noise.wav` | 2 s of white noise at -40 dBFS RMS, 48 kHz mono 16-bit | Generated with a fixed seed |
+| `dynamic-mic.toml` | Preset that sets every module | Written for the tests |
 | `voice.wav` | 13 s of normal, quiet and loud speech with pauses, 48 kHz mono 16-bit | Recorded by the owner on a FIFINE AM8 |
