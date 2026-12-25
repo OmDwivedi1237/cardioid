@@ -1,16 +1,20 @@
 //! The fixed processing chain and the handle that controls it.
 
+use std::ops::RangeInclusive;
 use std::sync::{Arc, atomic::Ordering::Relaxed};
 
 use triple_buffer::{Input, Output, triple_buffer};
 
 use crate::meters::{LevelMeter, MeterReadings, Meters};
-use crate::params::{ChainParams, MAX_BANDS, ParamError};
+use crate::params::{ChainParams, MAX_BANDS, ParamError, check};
 use crate::{Processor, biquad::Cascade, compressor::Compressor};
 use crate::{gain::Gain, gate::Gate, limiter::Limiter};
 
 /// +18 dBFS. Nothing real is louder, and bounded input keeps every later stage finite.
 const MAX_INPUT: f32 = 8.0;
+
+/// From telephone audio to the fastest audio interfaces.
+const SAMPLE_RATE_HZ: RangeInclusive<f32> = 8_000.0..=384_000.0;
 
 /// Trim, high-pass, gate, equalizer, compressor, output gain and limiter, for the audio thread.
 /// Dropping it frees memory, so do that on another thread.
@@ -40,6 +44,7 @@ pub struct ChainHandle {
 
 impl Chain {
     pub fn new(sample_rate: f32, params: ChainParams) -> Result<(Self, ChainHandle), ParamError> {
+        check("sample_rate", sample_rate, SAMPLE_RATE_HZ)?;
         params.validate()?;
         let (params_input, params_output) = triple_buffer(&params);
         let meters = Arc::new(Meters::default());

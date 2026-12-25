@@ -72,6 +72,28 @@ fn everything_on() -> ChainParams {
 }
 
 #[test]
+fn rejects_unusable_sample_rates() {
+    for rate in [f32::NAN, f32::INFINITY, -48_000.0, 0.0, 7_999.0, 384_001.0] {
+        let error = Chain::new(rate, everything_on()).err();
+        assert_eq!(error.expect("an error").name, "sample_rate", "{rate}");
+    }
+}
+
+#[test]
+fn works_at_the_lowest_and_highest_sample_rate() {
+    for rate in [8_000.0, 384_000.0] {
+        let (mut chain, _handle) = Chain::new(rate, everything_on()).unwrap();
+        let mut block = sine(440.0, 0.0, SECOND);
+        chain.process(&mut block);
+        let peak = block
+            .iter()
+            .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+        assert!(block.iter().all(|sample| sample.is_finite()), "{rate}");
+        assert!(peak > 0.1 && peak <= CEILING, "{peak} at {rate}");
+    }
+}
+
+#[test]
 fn neutral_chain_only_delays() {
     let input = sine(440.0, -6.0, SECOND);
     let mut output = input.clone();

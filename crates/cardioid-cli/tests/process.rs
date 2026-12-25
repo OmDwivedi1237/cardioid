@@ -187,6 +187,26 @@ fn rejects_sample_rate_zero_and_keeps_the_old_output() {
     assert_eq!(fs::read_to_string(&output).unwrap(), "earlier result");
 }
 
+#[test]
+fn names_the_file_when_the_chain_rejects_its_sample_rate() {
+    let (input, output) = (tmp("low-rate-in.wav"), tmp("low-rate-out.wav"));
+    let low_rate = WavSpec {
+        sample_rate: 4000,
+        ..spec(1, 16, SampleFormat::Int)
+    };
+    write_ints(&input, low_rate, [1, 2, 3]);
+    let preset = tmp("low-rate.toml");
+    fs::write(&preset, "schema = 1").unwrap();
+    fs::write(&output, "earlier result").unwrap();
+    let args = [&*input, &*output, Path::new("--preset"), &*preset];
+    assert_fails(&args, "low-rate-in.wav");
+    assert_fails(
+        &args,
+        "sample_rate is 4000, but must be from 8000 to 384000",
+    );
+    assert_eq!(fs::read_to_string(&output).unwrap(), "earlier result");
+}
+
 fn read_samples(path: &Path) -> Vec<f32> {
     let mut reader = WavReader::open(path).unwrap();
     match reader.spec().sample_format {

@@ -57,7 +57,8 @@ fn process(input: &Path, output: &Path, preset: Option<&Path>) -> Result<()> {
             input.display(),
             spec.channels
         );
-        run_chain(&mut samples, spec.sample_rate, params)?;
+        run_chain(&mut samples, spec.sample_rate, params)
+            .with_context(|| format!("cannot process {}", input.display()))?;
     }
     wav::write(output, spec, &samples)
 }
