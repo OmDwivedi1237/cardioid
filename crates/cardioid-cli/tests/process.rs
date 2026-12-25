@@ -16,7 +16,10 @@ fn process(args: &[&Path]) -> Output {
 
 /// Every test uses its own file names, because tests run in parallel.
 fn tmp(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_TARGET_TMPDIR")).join(name)
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    // The folder survives between runs, so an earlier failure could leave this file behind.
+    let _ = fs::remove_file(&path);
+    path
 }
 
 fn spec(channels: u16, bits_per_sample: u16, sample_format: SampleFormat) -> WavSpec {
