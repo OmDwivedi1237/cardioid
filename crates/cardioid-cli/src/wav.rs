@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use hound::{SampleFormat, WavReader, WavSpec, WavWriter};
 
 /// `f32` has a 24-bit significand, so wider integers would lose low bits.
@@ -14,6 +14,11 @@ pub fn read(path: &Path) -> Result<(WavSpec, Vec<f32>)> {
     let mut reader =
         WavReader::open(path).with_context(|| format!("cannot open {}", path.display()))?;
     let spec = reader.spec();
+    ensure!(
+        spec.sample_rate > 0,
+        "{}: the sample rate is 0",
+        path.display()
+    );
     let samples: hound::Result<Vec<f32>> = match spec.sample_format {
         SampleFormat::Float => reader.samples::<f32>().collect(),
         SampleFormat::Int if spec.bits_per_sample <= MAX_INT_BITS => {

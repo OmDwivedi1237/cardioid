@@ -164,6 +164,29 @@ fn refuses_to_overwrite_its_input() {
     assert_eq!(fs::read(&input).unwrap(), before);
 }
 
+#[test]
+fn refuses_to_overwrite_its_preset() {
+    let (input, preset) = (tmp("own-preset-in.wav"), tmp("own-preset.toml"));
+    write_ints(&input, spec(1, 16, SampleFormat::Int), [1, 2, 3]);
+    fs::write(&preset, "schema = 1").unwrap();
+    let args = [&*input, &*preset, Path::new("--preset"), &*preset];
+    assert_fails(&args, "preset and output are the same file");
+    assert_eq!(fs::read_to_string(&preset).unwrap(), "schema = 1");
+}
+
+#[test]
+fn rejects_sample_rate_zero_and_keeps_the_old_output() {
+    let (input, output) = (tmp("rate-in.wav"), tmp("rate-out.wav"));
+    write_ints(&input, spec(1, 16, SampleFormat::Int), [1, 2, 3]);
+    let mut bytes = fs::read(&input).unwrap();
+    // Sample rate and byte rate.
+    bytes[24..32].fill(0);
+    fs::write(&input, bytes).unwrap();
+    fs::write(&output, "earlier result").unwrap();
+    assert_fails(&[&input, &output], "sample rate is 0");
+    assert_eq!(fs::read_to_string(&output).unwrap(), "earlier result");
+}
+
 fn read_samples(path: &Path) -> Vec<f32> {
     let mut reader = WavReader::open(path).unwrap();
     match reader.spec().sample_format {

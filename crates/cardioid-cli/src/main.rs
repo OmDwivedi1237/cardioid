@@ -42,11 +42,13 @@ fn main() -> Result<()> {
 
 fn process(input: &Path, output: &Path, preset: Option<&Path>) -> Result<()> {
     let params = preset.map(read_preset).transpose()?;
-    ensure!(
-        !is_same_file(input, output),
-        "input and output are the same file: {}",
-        input.display()
-    );
+    for (name, source) in [("input", Some(input)), ("preset", preset)] {
+        ensure!(
+            !source.is_some_and(|source| is_same_file(source, output)),
+            "{name} and output are the same file: {}",
+            output.display()
+        );
+    }
     let (spec, mut samples) = wav::read(input)?;
     if let Some(params) = params {
         ensure!(
