@@ -5,6 +5,7 @@
 
 mod biquad;
 mod gain;
+mod gate;
 mod math;
 mod params;
 mod ramp;
