@@ -3,7 +3,12 @@
 // Task 8 removes this, when the chain uses everything
 #![allow(dead_code)]
 
+mod gain;
+mod math;
 mod params;
+mod ramp;
+#[cfg(test)]
+mod testing;
 
 pub use params::{
     Band, BandKind, ChainParams, CompressorParams, Detector, EqParams, GainParams, GateParams,
