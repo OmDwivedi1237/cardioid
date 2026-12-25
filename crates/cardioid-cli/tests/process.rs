@@ -210,6 +210,16 @@ fn preset_changes_levels_as_configured() {
 }
 
 #[test]
+fn preset_output_lines_up_with_the_input() {
+    let (input, preset) = (tmp("aligned-in.wav"), tmp("aligned.toml"));
+    let ramp = (0..1000).map(|n| n * 20);
+    write_ints(&input, spec(1, 16, SampleFormat::Int), ramp);
+    fs::write(&preset, "schema = 1").unwrap();
+    let output = process_with(&input, &preset, &tmp("aligned-out.wav"));
+    assert!(output == read_samples(&input), "samples differ");
+}
+
+#[test]
 fn full_preset_evens_out_the_voice_fixture() {
     let voice = fixture("voice.wav");
     let input = read_samples(&voice);
