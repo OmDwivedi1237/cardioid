@@ -2,7 +2,7 @@
 
 Universal microphone processing for Windows. Any mic in, clean voice out, through a virtual mic that every app can use.
 
-**Status:** planning. No code yet.
+**Status:** early development. The workspace and an offline WAV harness exist; audio processing doesn't yet.
 
 ## What it is
 
@@ -14,6 +14,14 @@ Universal microphone processing for Windows. Any mic in, clean voice out, throug
 ## What it isn't
 
 No accounts, telemetry, overlays, RGB, output mixer or plugin host. See the PRD's "What We're NOT Building."
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). To run a WAV file through the chain, which passes audio through unchanged for now:
+
+```sh
+cargo run -p cardioid-cli -- process in.wav out.wav
+```
 
 ## Planning
 
