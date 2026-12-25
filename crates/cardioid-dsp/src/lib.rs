@@ -7,6 +7,7 @@ mod biquad;
 mod compressor;
 mod gain;
 mod gate;
+mod limiter;
 mod math;
 mod params;
 mod ramp;
