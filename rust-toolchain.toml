@@ -1,0 +1,4 @@
+[toolchain]
+channel = "1.92.0" # pinned: new clippy lints must not break CI by themselves
+components = ["clippy", "rustfmt"]
+profile = "minimal"

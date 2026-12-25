@@ -1,0 +1,9 @@
+[workspace]
+resolver = "3" # a virtual workspace doesn't inherit this from `edition`
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
