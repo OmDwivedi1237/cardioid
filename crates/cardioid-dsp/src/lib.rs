@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 
 mod biquad;
+mod compressor;
 mod gain;
 mod gate;
 mod math;
