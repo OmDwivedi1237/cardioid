@@ -66,6 +66,12 @@ impl Chain {
         Ok((chain, handle))
     }
 
+    fn fetch_params(&mut self) {
+        if self.params.update() {
+            self.apply_params();
+        }
+    }
+
     fn apply_params(&mut self) {
         let params = self.params.output_buffer();
         let active = |enabled: bool| enabled && !params.bypass;
@@ -89,9 +95,7 @@ impl Chain {
 
 impl Processor for Chain {
     fn process(&mut self, block: &mut [f32]) {
-        if self.params.update() {
-            self.apply_params();
-        }
+        self.fetch_params();
         for sample in &mut *block {
             // NaN or infinity would stay in the filters forever.
             *sample = if sample.is_finite() {
@@ -120,6 +124,7 @@ impl Processor for Chain {
     }
 
     fn reset(&mut self) {
+        self.fetch_params();
         self.input_level.reset();
         self.trim.reset();
         self.high_pass.reset();

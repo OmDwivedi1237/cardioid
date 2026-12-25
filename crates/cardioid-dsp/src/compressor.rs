@@ -27,33 +27,43 @@ pub struct Compressor {
     makeup_db: Ramp,
 }
 
-/// How much reduction each input level gets.
+/// How much reduction each input level gets. Its settings ramp, because a fast attack would let a
+/// jump through as a click.
 struct Curve {
-    threshold_db: f32,
-    knee_db: f32,
+    threshold_db: Ramp,
+    knee_db: Ramp,
     /// 0 for no compression, 1 for limiting.
-    slope: f32,
+    slope: Ramp,
 }
 
 impl Curve {
-    fn new(params: &CompressorParams) -> Self {
+    fn new(sample_rate: f32) -> Self {
         Self {
-            threshold_db: params.threshold_db,
-            knee_db: params.knee_db,
-            slope: 1.0 - 1.0 / params.ratio,
+            threshold_db: Ramp::new(sample_rate, 0.0),
+            knee_db: Ramp::new(sample_rate, 0.0),
+            slope: Ramp::new(sample_rate, 0.0),
         }
     }
 
-    fn reduction_db(&self, level_db: f32) -> f32 {
-        let over = level_db - self.threshold_db;
-        let half_knee = self.knee_db / 2.0;
+    /// The reduction for the next sample.
+    fn advance(&mut self, level_db: f32) -> f32 {
+        let slope = self.slope.advance();
+        let knee_db = self.knee_db.advance();
+        let over = level_db - self.threshold_db.advance();
+        let half_knee = knee_db / 2.0;
         if over <= -half_knee {
             0.0
         } else if over < half_knee {
-            self.slope * (over + half_knee).powi(2) / (2.0 * self.knee_db)
+            slope * (over + half_knee).powi(2) / (2.0 * knee_db)
         } else {
-            self.slope * over
+            slope * over
         }
+    }
+
+    fn finish(&mut self) {
+        self.threshold_db.finish();
+        self.knee_db.finish();
+        self.slope.finish();
     }
 }
 
@@ -62,7 +72,7 @@ impl Compressor {
     pub fn new(sample_rate: f32) -> Self {
         Self {
             sample_rate,
-            curve: Curve::new(&CompressorParams::default()),
+            curve: Curve::new(sample_rate),
             detector: 1.0,
             attack: 1.0,
             release: 1.0,
@@ -75,7 +85,10 @@ impl Compressor {
     }
 
     pub fn set(&mut self, params: &CompressorParams, active: bool) {
-        self.curve = Curve::new(params);
+        let slope = 1.0 - 1.0 / params.ratio;
+        self.curve.threshold_db.set(params.threshold_db);
+        self.curve.knee_db.set(params.knee_db);
+        self.curve.slope.set(slope);
         self.detector = match params.detector {
             Detector::Peak => 1.0,
             Detector::Rms => one_pole(RMS_WINDOW_MS, self.sample_rate),
@@ -83,7 +96,7 @@ impl Compressor {
         self.attack = one_pole(params.attack_ms, self.sample_rate);
         self.release = one_pole(params.release_ms, self.sample_rate);
         let auto_makeup_db = if params.auto_makeup {
-            -params.threshold_db * self.curve.slope / 2.0
+            -params.threshold_db * slope / 2.0
         } else {
             0.0
         };
@@ -104,7 +117,7 @@ impl Processor for Compressor {
         for sample in block {
             let power = *sample * *sample + POWER_FLOOR;
             self.power += self.detector * (power - self.power);
-            let target = self.curve.reduction_db(10.0 * self.power.log10());
+            let target = self.curve.advance(10.0 * self.power.log10());
             let speed = if target > self.reduction_db {
                 self.attack
             } else {
@@ -125,6 +138,7 @@ impl Processor for Compressor {
         self.power = 0.0;
         self.reduction_db = 0.0;
         self.peak_reduction_db = 0.0;
+        self.curve.finish();
         self.amount.finish();
         self.makeup_db.finish();
     }

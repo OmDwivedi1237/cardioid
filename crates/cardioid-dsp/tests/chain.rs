@@ -190,11 +190,33 @@ fn parameter_changes_do_not_click() {
         compressor: everything_on().compressor,
         ..off.clone()
     };
+    let with_compressor = |threshold_db, ratio| ChainParams {
+        compressor: CompressorParams {
+            enabled: true,
+            threshold_db,
+            ratio,
+            attack_ms: 1.0,
+            ..Default::default()
+        },
+        ..off.clone()
+    };
+    let with_closed_gate = |range_db| ChainParams {
+        gate: GateParams {
+            enabled: true,
+            threshold_db: -20.0,
+            range_db,
+            attack_ms: 0.5,
+            ..Default::default()
+        },
+        ..off.clone()
+    };
     let bypassed = ChainParams {
         bypass: true,
         ..everything_on()
     };
     for (a, b) in [
+        (with_compressor(-10.0, 2.0), with_compressor(-40.0, 4.0)),
+        (with_closed_gate(0.0), with_closed_gate(40.0)),
         (with_trim(-12.0), with_trim(18.0)),
         (off.clone(), with_high_pass(200.0)),
         (with_high_pass(60.0), with_high_pass(200.0)),
@@ -322,6 +344,19 @@ fn meters_show_levels_and_reset_peaks() {
 
     chain.process(&mut sine(1000.0, 0.0, SECOND));
     near(handle.meters().limiter_reduction_db, 7.0);
+}
+
+#[test]
+fn reset_applies_waiting_settings() {
+    let (mut chain, mut handle) = chain(&ChainParams::default());
+    handle.set_params(everything_on()).unwrap();
+    chain.reset();
+    let mut output = sine(440.0, -20.0, SECOND);
+    let mut expected = output.clone();
+    chain.process(&mut output);
+    let (mut fresh, _handle) = self::chain(&everything_on());
+    fresh.process(&mut expected);
+    assert!(output == expected, "settings differ");
 }
 
 #[test]

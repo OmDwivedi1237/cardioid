@@ -7,7 +7,7 @@ pub struct Gate {
     sample_rate: f32,
     open_level: f32,
     close_level: f32,
-    closed_gain: f32,
+    closed_gain: Ramp,
     attack: f32,
     release: f32,
     hold: u32,
@@ -25,7 +25,7 @@ impl Gate {
             sample_rate,
             open_level: 0.0,
             close_level: 0.0,
-            closed_gain: 1.0,
+            closed_gain: Ramp::new(sample_rate, 1.0),
             attack: 1.0,
             release: 1.0,
             hold: 0,
@@ -38,7 +38,7 @@ impl Gate {
     pub fn set(&mut self, params: &GateParams, active: bool) {
         self.open_level = db_to_gain(params.threshold_db);
         self.close_level = db_to_gain(params.threshold_db - params.hysteresis_db);
-        self.closed_gain = db_to_gain(-params.range_db);
+        self.closed_gain.set(db_to_gain(-params.range_db));
         self.attack = one_pole(params.attack_ms, self.sample_rate);
         self.release = one_pole(params.release_ms, self.sample_rate);
         self.hold = (params.hold_ms / 1000.0 * self.sample_rate) as u32;
@@ -59,11 +59,8 @@ impl Processor for Gate {
             } else {
                 self.hold_left = self.hold_left.saturating_sub(1);
             }
-            let target = if self.is_open() {
-                1.0
-            } else {
-                self.closed_gain
-            };
+            let closed_gain = self.closed_gain.advance();
+            let target = if self.is_open() { 1.0 } else { closed_gain };
             let speed = if target > self.gain {
                 self.attack
             } else {
@@ -76,7 +73,8 @@ impl Processor for Gate {
 
     fn reset(&mut self) {
         self.hold_left = 0;
-        self.gain = self.closed_gain;
+        self.closed_gain.finish();
+        self.gain = self.closed_gain.advance();
         self.amount.finish();
     }
 }
