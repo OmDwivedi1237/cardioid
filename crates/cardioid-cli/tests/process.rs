@@ -1,6 +1,7 @@
 //! End-to-end tests of `cardioid-cli process`.
 
 use std::fs;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -20,6 +21,12 @@ fn tmp(name: &str) -> PathBuf {
     // The folder survives between runs, so an earlier failure could leave this file behind.
     let _ = fs::remove_file(&path);
     path
+}
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures")
+        .join(name)
 }
 
 fn spec(channels: u16, bits_per_sample: u16, sample_format: SampleFormat) -> WavSpec {
@@ -117,9 +124,8 @@ fn round_trips_empty_file() {
 
 #[test]
 fn round_trips_fixtures() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures");
     let mut count = 0;
-    for entry in fs::read_dir(dir).unwrap() {
+    for entry in fs::read_dir(fixture("")).unwrap() {
         let input = entry.unwrap().path();
         if input
             .extension()
@@ -159,19 +165,117 @@ fn refuses_to_overwrite_its_input() {
 }
 
 #[test]
-fn preset_must_exist_and_warns_that_it_is_unused() {
-    let (input, output) = (tmp("preset-in.wav"), tmp("preset-out.wav"));
+fn refuses_to_overwrite_its_preset() {
+    let (input, preset) = (tmp("own-preset-in.wav"), tmp("own-preset.toml"));
     write_ints(&input, spec(1, 16, SampleFormat::Int), [1, 2, 3]);
-    let flag = Path::new("--preset");
-    assert_fails(
-        &[&input, &output, flag, &tmp("missing.toml")],
-        "cannot read preset",
-    );
+    fs::write(&preset, "schema = 1").unwrap();
+    let args = [&*input, &*preset, Path::new("--preset"), &*preset];
+    assert_fails(&args, "preset and output are the same file");
+    assert_eq!(fs::read_to_string(&preset).unwrap(), "schema = 1");
+}
 
-    let preset = tmp("preset.toml");
-    fs::write(&preset, "").unwrap();
-    let result = process(&[&input, &output, flag, &preset]);
-    assert!(result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("not applied"));
-    assert!(contents(&input) == contents(&output));
+#[test]
+fn rejects_sample_rate_zero_and_keeps_the_old_output() {
+    let (input, output) = (tmp("rate-in.wav"), tmp("rate-out.wav"));
+    write_ints(&input, spec(1, 16, SampleFormat::Int), [1, 2, 3]);
+    let mut bytes = fs::read(&input).unwrap();
+    // Sample rate and byte rate.
+    bytes[24..32].fill(0);
+    fs::write(&input, bytes).unwrap();
+    fs::write(&output, "earlier result").unwrap();
+    assert_fails(&[&input, &output], "sample rate is 0");
+    assert_eq!(fs::read_to_string(&output).unwrap(), "earlier result");
+}
+
+fn read_samples(path: &Path) -> Vec<f32> {
+    let mut reader = WavReader::open(path).unwrap();
+    match reader.spec().sample_format {
+        SampleFormat::Float => reader.samples::<f32>().map(Result::unwrap).collect(),
+        SampleFormat::Int => reader
+            .samples::<i16>()
+            .map(|s| f32::from(s.unwrap()) / 32_768.0)
+            .collect(),
+    }
+}
+
+/// Processes `input` with a preset and returns the output samples.
+fn process_with(input: &Path, preset: &Path, output: &Path) -> Vec<f32> {
+    let result = process(&[input, output, Path::new("--preset"), preset]);
+    assert!(result.status.success(), "{result:?}");
+    read_samples(output)
+}
+
+fn rms_db(samples: &[f32]) -> f32 {
+    let power: f32 = samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32;
+    10.0 * power.log10()
+}
+
+#[test]
+fn preset_changes_levels_as_configured() {
+    let (input, preset) = (tmp("tone-in.wav"), tmp("tone.toml"));
+    let mut writer = WavWriter::create(&input, spec(1, 32, SampleFormat::Float)).unwrap();
+    for n in 0..48_000 {
+        let phase = std::f32::consts::TAU * (n % 48) as f32 / 48.0;
+        writer.write_sample(0.01 * phase.sin()).unwrap();
+    }
+    writer.finalize().unwrap();
+    let text = r#"
+        schema = 1
+        trim = { gain_db = 10 }
+        eq = { bands = [{ kind = "bell", frequency_hz = 1000, gain_db = 6 }] }
+    "#;
+    fs::write(&preset, text).unwrap();
+    let output = process_with(&input, &preset, &tmp("tone-out.wav"));
+    assert_eq!(output.len(), 48_000);
+    // A 1 kHz sine with a peak of -40 dBFS has an RMS level of -43 dBFS.
+    let level = rms_db(&output[24_000..]);
+    assert!((level + 43.0 - 16.0).abs() < 0.1, "{level}");
+}
+
+#[test]
+fn preset_output_lines_up_with_the_input() {
+    let (input, preset) = (tmp("aligned-in.wav"), tmp("aligned.toml"));
+    let ramp = (0..1000).map(|n| n * 20);
+    write_ints(&input, spec(1, 16, SampleFormat::Int), ramp);
+    fs::write(&preset, "schema = 1").unwrap();
+    let output = process_with(&input, &preset, &tmp("aligned-out.wav"));
+    assert!(output == read_samples(&input), "samples differ");
+}
+
+#[test]
+fn full_preset_evens_out_the_voice_fixture() {
+    let voice = fixture("voice.wav");
+    let input = read_samples(&voice);
+    let preset = fixture("dynamic-mic.toml");
+    let output = process_with(&voice, &preset, &tmp("voice-out.wav"));
+    assert_eq!(output.len(), input.len());
+
+    // Where the recording has a pause, the quiet phrase and the loud phrase.
+    let [pause, quiet, loud] = [6.5..8.0, 9.0..10.0, 11.0..12.5]
+        .map(|seconds: Range<f32>| (seconds.start * 48e3) as usize..(seconds.end * 48e3) as usize);
+    let before = rms_db(&input[loud.clone()]) - rms_db(&input[quiet.clone()]);
+    let after = rms_db(&output[loud]) - rms_db(&output[quiet]);
+    assert!(
+        before > 24.0 && after < 14.0,
+        "{before} dB, then {after} dB"
+    );
+    let pause = rms_db(&output[pause]);
+    assert!(pause < -85.0, "{pause}");
+    let peak = output.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
+    // -1 dBFS, rounded to 16 bits.
+    assert!((0.5..0.891_27).contains(&peak), "{peak}");
+}
+
+#[test]
+fn rejects_bad_presets_and_stereo() {
+    let (input, output) = (tmp("preset-in.wav"), tmp("preset-out.wav"));
+    write_ints(&input, spec(2, 16, SampleFormat::Int), [1, 2, 3, 4]);
+    let (flag, preset) = (Path::new("--preset"), tmp("preset.toml"));
+    let args = [&*input, &*output, flag, &*preset];
+    assert_fails(&args, "cannot read preset");
+    fs::write(&preset, "schema = 1\n[trim]\ngain_db = 99").unwrap();
+    assert_fails(&args, "trim.gain_db is 99, but must be from -12 to 30");
+    fs::write(&preset, "schema = 1").unwrap();
+    assert_fails(&args, "the chain is mono, but this file has 2 channels");
+    assert!(!output.exists());
 }

@@ -8,5 +8,7 @@ publish.workspace = true
 
 [dependencies]
 anyhow = "1.0"
+cardioid-core = { path = "../cardioid-core" }
+cardioid-dsp = { path = "../cardioid-dsp" }
 clap = { version = "4.6", features = ["derive"] }
 hound = "3.5"
