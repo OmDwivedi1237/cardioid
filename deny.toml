@@ -1,0 +1,5 @@
+[licenses]
+# Add a license here only after checking its terms.
+allow = ["Apache-2.0", "MIT", "Unicode-3.0"]
+# Our own crates have no license until the owner picks one (PRD open question).
+private = { ignore = true }
