@@ -103,6 +103,8 @@ name = "cardioid-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "cardioid-core",
+ "cardioid-dsp",
  "clap",
  "hound",
 ]
