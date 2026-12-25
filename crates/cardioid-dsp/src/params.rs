@@ -227,7 +227,7 @@ impl ChainParams {
 }
 
 /// Also rejects NaN, which no range contains.
-fn check(
+pub(crate) fn check(
     name: impl Into<String>,
     value: f32,
     range: RangeInclusive<f32>,
