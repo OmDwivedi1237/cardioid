@@ -275,8 +275,8 @@ notes = "Set the gain knob so loud speech peaks near -12 dBFS, then use Trim."
 
 | # | Phase | Description | Status | Parallel | Depends | PRP Plan |
 |---|-------|-------------|--------|----------|---------|----------|
-| 1 | Foundation | Cargo workspace, crate skeletons, CI, lint/format/test gates, offline WAV harness | in-progress | - | - | [phase-1-foundation](../plans/phase-1-foundation.plan.md) |
-| 2 | DSP Core | All v1 DSP modules (except NS), fixed chain, smoothing, meters, response tests | pending | with 3, 4 | 1 | - |
+| 1 | Foundation | Cargo workspace, crate skeletons, CI, lint/format/test gates, offline WAV harness | complete | - | - | [phase-1-foundation](../plans/phase-1-foundation.plan.md) |
+| 2 | DSP Core | All v1 DSP modules (except NS), fixed chain, smoothing, meters, response tests | in-progress | with 3, 4 | 1 | [phase-2-dsp-core](../plans/phase-2-dsp-core.plan.md) |
 | 3 | Audio I/O Engine | WASAPI capture/render, device watch, resample/drift, RT thread, latency tool | pending | with 2, 4 | 1 | - |
 | 4 | Virtual Mic Endpoint | Spike + decision on virtual driver, integration, install/detect path | pending | with 2, 3 | 1 | - |
 | 5 | Engine Integration & State | Wire DSP into engine, settings/presets persistence, IPC protocol, failure handling | pending | - | 2, 3, 4 | - |
