@@ -42,8 +42,9 @@ Parameters reach the audio thread through lock-free queues or atomics, and meter
 
 ## Test fixtures
 
-`tests/fixtures/` holds short WAV files that every crate can use. Add only your own recordings or CC0 audio, keep each under 1 MB, and list it here:
+`tests/fixtures/` holds short WAV files that every crate can use. Add only your own recordings or CC0 audio, keep each under 1.5 MB, and list it here:
 
 | File | Content | Source |
 |------|---------|--------|
 | `noise.wav` | 2 s of white noise at -40 dBFS RMS, 48 kHz mono 16-bit | Generated with a fixed seed |
+| `voice.wav` | 13 s of normal, quiet and loud speech with pauses, 48 kHz mono 16-bit | Recorded by the owner on a FIFINE AM8 |
