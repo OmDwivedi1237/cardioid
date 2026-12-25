@@ -1,0 +1,36 @@
+# Starting point for a quiet dynamic mic such as the FIFINE AM8. Sets every setting once.
+schema = 1
+
+[trim]
+gain_db = 18.0
+
+[high_pass]
+frequency_hz = 80.0
+slope = "24db"
+
+[gate]
+threshold_db = -40.0
+hysteresis_db = 6.0
+range_db = 30.0
+attack_ms = 2.0
+hold_ms = 200.0
+release_ms = 150.0
+
+[eq]
+bands = [
+    { kind = "bell", frequency_hz = 300.0, gain_db = -3.0, q = 1.0 },
+    { kind = "bell", frequency_hz = 4000.0, gain_db = 3.0, q = 0.8 },
+]
+
+[compressor]
+threshold_db = -24.0
+ratio = 3.0
+knee_db = 6.0
+attack_ms = 10.0
+release_ms = 120.0
+detector = "rms"
+makeup_db = 0.0
+auto_makeup = true
+
+[output]
+gain_db = 0.0
